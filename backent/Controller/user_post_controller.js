@@ -1,8 +1,9 @@
 const mongoose = require("mongoose");
 
 // User Post Model
-const User = require("../Model/user_post_model");
+const UserPost = require("../Model/user_post_model");
 const UserInfo = require("../Model/user_signup_model");
+const { canViewUserPosts } = require("../Middleware/private_account_access");
 const cloudinary = require("../Cloudinary/CloudinaryConfig");
 const streamifier = require("streamifier");
 // Get -------------------------------------------
@@ -11,9 +12,12 @@ const streamifier = require("streamifier");
 module.exports.getSinglePostController = async (req, res) => {
   const { id } = req.params;
   try {
-    const post = await User.findById(id); // MongoDB me post find karna
+    const post = await UserPost.findById(id); // MongoDB me post find karna
     if (!post) {
       return res.status(404).json({ message: "Post Id not found" });
+    }
+    if (!(await canViewUserPosts(req.UserId, post.user_id))) {
+      return res.status(403).json({ message: "This account is private" });
     }
     return res.status(200).json({ success: true, data: post });
   } catch (err) {
@@ -29,7 +33,7 @@ module.exports.GetMyPostController = async (req, res) => {
   try {
     const User_Id = req.UserId;
 
-    const MyPosts = await User.find({ user_id: User_Id });
+    const MyPosts = await UserPost.find({ user_id: User_Id });
 
     return res.status(200).json({
       success: true,
@@ -50,21 +54,48 @@ module.exports.GetMyPostController = async (req, res) => {
 module.exports.UsersAllPosts = async (req, res) => {
   try {
     const User_Id = new mongoose.Types.ObjectId(req.UserId); // Logged-in user id
+    const savedPostIds = (await UserInfo.findById(User_Id).select("savedPosts").lean())?.savedPosts || [];
 
-    const AllPosts = await User.aggregate([
+    const AllPosts = await UserPost.aggregate([
       { $sort: { createdAt: -1 } },
+
+
+      // Jis usersignups(userinfo) document ki _id == post ke field ke user_id ke barabar hai — us owner ki info laa do.
+
       {
         $lookup: {
-          from: "usersignups",
+          from: "usersignups",  // UserInfo Model
           let: { postUserId: "$user_id" },
           pipeline: [
             { $match: { $expr: { $eq: ["$_id", "$$postUserId"] } } },
-            { $project: { _id: 1, firstname: 1, lastname: 1, image: 1 } }, // sirf required fields
+            { $project: { _id: 1, firstname: 1, lastname: 1, image: 1, isPrivate: 1 } }, // sirf required fields
           ],
           as: "userInfo",
         },
       },
       { $unwind: "$userInfo" },
+
+      {
+        $lookup: {
+          from: "userfollowers",   //  Userfollow Modal
+          let: { postOwnerId: "$user_id" },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $eq: ["$loginUser", User_Id] },
+                    { $eq: ["$targetuser", "$$postOwnerId"] },
+                    { $eq: ["$status", "accepted"] },
+                  ],
+                },
+              },
+            },
+            { $limit: 1 },
+          ],
+          as: "privateFollowAccess",
+        },
+      },
 
       {
         $lookup: {
@@ -100,6 +131,18 @@ module.exports.UsersAllPosts = async (req, res) => {
         $addFields: {
           likeCount: { $size: "$likes" },
           isLiked: { $in: [User_Id, "$likes"] },
+          isSaved: { $in: ["$_id", savedPostIds] },
+        },
+      },
+      {
+        $match: {
+          $expr: {
+            $or: [
+              { $ne: [{ $ifNull: ["$userInfo.isPrivate", false] }, true] },
+              { $eq: ["$userInfo._id", User_Id] },
+              { $gt: [{ $size: "$privateFollowAccess" }, 0] },
+            ],
+          },
         },
       },
 
@@ -107,46 +150,54 @@ module.exports.UsersAllPosts = async (req, res) => {
       {
         $addFields: {
           followStatus: {
-            $cond: [
-              { $gt: [{ $size: "$followStatus" }, 0] },
-              {
-                $let: {
-                  vars: {
-                    fs: { $arrayElemAt: ["$followStatus", 0] },
-                  },
-                  in: {
-                    $switch: {
-                      branches: [
-                        {
-                          case: { $eq: ["$$fs.status", "accepted"] },
-                          then: "Following",
+            $let: {
+              vars: {
+                outgoing: {
+                  $arrayElemAt: [
+                    {
+                      $filter: {
+                        input: "$followStatus",
+                        as: "relation",
+                        cond: {
+                          $and: [
+                            { $eq: ["$$relation.loginUser", User_Id] },
+                            { $eq: ["$$relation.targetuser", "$user_id"] },
+                          ],
                         },
-                        {
-                          case: {
-                            $and: [
-                              { $eq: ["$$fs.status", "Pending"] },
-                              { $eq: ["$$fs.loginUser", User_Id] },
-                            ],
-                          },
-                          then: "Pending...",
-                        },
-                        {
-                          case: {
-                            $and: [
-                              { $eq: ["$$fs.status", "Pending"] },
-                              { $ne: ["$$fs.loginUser", User_Id] },
-                            ],
-                          },
-                          then: "Request",
-                        },
-                      ],
-                      default: "Follow",
+                      },
                     },
-                  },
+                    0,
+                  ],
+                },
+                incoming: {
+                  $arrayElemAt: [
+                    {
+                      $filter: {
+                        input: "$followStatus",
+                        as: "relation",
+                        cond: {
+                          $and: [
+                            { $eq: ["$$relation.loginUser", "$user_id"] },
+                            { $eq: ["$$relation.targetuser", User_Id] },
+                          ],
+                        },
+                      },
+                    },
+                    0,
+                  ],
                 },
               },
-              "Follow",
-            ],
+              in: {
+                $switch: {
+                  branches: [
+                    { case: { $eq: ["$$outgoing.status", "accepted"] }, then: "Following" },
+                    { case: { $eq: ["$$outgoing.status", "Pending"] }, then: "Pending..." },
+                    { case: { $eq: ["$$incoming.status", "Pending"] }, then: "Request" },
+                  ],
+                  default: "Follow",
+                },
+              },
+            },
           },
         },
       },
@@ -193,31 +244,7 @@ module.exports.UserProfileWithPosts = async (req, res) => {
         },
       },
 
-      // 3️⃣ Get Friends (only for count)
-      // {
-      //   $lookup: {
-      //     from: "userfollowers",
-      //     let: { userId: "$_id" },
-      //     pipeline: [
-      //       {
-      //         $match: {
-      //           $expr: {
-      //             $and: [
-      //               { $eq: ["$status", "accepted"] }, // ✅ Only accepted
-      //               {
-      //                 $or: [
-      //                   { $eq: ["$loginUser", "$$userId"] },
-      //                   { $eq: ["$targetuser", "$$userId"] },
-      //                 ],
-      //               },
-      //             ],
-      //           },
-      //         },
-      //       },
-      //     ],
-      //     as: "friends",
-      //   },
-      // },
+     
 
       // Get Following
       {
@@ -319,46 +346,54 @@ module.exports.UserProfileWithPosts = async (req, res) => {
       {
         $addFields: {
           followStatus: {
-            $cond: [
-              { $gt: [{ $size: "$followStatus" }, 0] },
-              {
-                $let: {
-                  vars: {
-                    fs: { $arrayElemAt: ["$followStatus", 0] },
-                  },
-                  in: {
-                    $switch: {
-                      branches: [
-                        {
-                          case: { $eq: ["$$fs.status", "accepted"] },
-                          then: "Following",
+            $let: {
+              vars: {
+                outgoing: {
+                  $arrayElemAt: [
+                    {
+                      $filter: {
+                        input: "$followStatus",
+                        as: "relation",
+                        cond: {
+                          $and: [
+                            { $eq: ["$$relation.loginUser", loginUserId] },
+                            { $eq: ["$$relation.targetuser", "$_id"] },
+                          ],
                         },
-                        {
-                          case: {
-                            $and: [
-                              { $eq: ["$$fs.status", "Pending"] },
-                              { $eq: ["$$fs.loginUser", loginUserId] },
-                            ],
-                          },
-                          then: "Pending...",
-                        },
-                        {
-                          case: {
-                            $and: [
-                              { $eq: ["$$fs.status", "Pending"] },
-                              { $ne: ["$$fs.loginUser", loginUserId] },
-                            ],
-                          },
-                          then: "Request",
-                        },
-                      ],
-                      default: "Follow",
+                      },
                     },
-                  },
+                    0,
+                  ],
+                },
+                incoming: {
+                  $arrayElemAt: [
+                    {
+                      $filter: {
+                        input: "$followStatus",
+                        as: "relation",
+                        cond: {
+                          $and: [
+                            { $eq: ["$$relation.loginUser", "$_id"] },
+                            { $eq: ["$$relation.targetuser", loginUserId] },
+                          ],
+                        },
+                      },
+                    },
+                    0,
+                  ],
                 },
               },
-              "Follow",
-            ],
+              in: {
+                $switch: {
+                  branches: [
+                    { case: { $eq: ["$$outgoing.status", "accepted"] }, then: "Following" },
+                    { case: { $eq: ["$$outgoing.status", "Pending"] }, then: "Pending..." },
+                    { case: { $eq: ["$$incoming.status", "Pending"] }, then: "Request" },
+                  ],
+                  default: "Follow",
+                },
+              },
+            },
           },
         },
       },
@@ -374,13 +409,19 @@ module.exports.UserProfileWithPosts = async (req, res) => {
       },
     ]);
 
-    console.log(result);
-
     if (!result || result.length === 0) {
       return res.status(404).json({
         success: false,
         message: "User data not found",
       });
+    }
+
+    const canViewPrivateContent = await canViewUserPosts(loginUserId, targetUserId);
+    result[0].canViewPrivateContent = canViewPrivateContent;
+    if (result[0].isPrivate && !canViewPrivateContent) {
+      result[0].posts = [];
+      result[0].totalPosts = 0;
+      result[0].totalLikes = 0;
     }
 
     res.status(200).json({ success: true, data: result });
@@ -419,7 +460,7 @@ module.exports.UserPostController = async (req, res) => {
       uploadedFiles.push(result.secure_url);
     }
 
-    const newPost = await User.create({
+    const newPost = await UserPost.create({
       title,
       description,
       image: uploadedFiles, // array of urls
@@ -440,7 +481,7 @@ module.exports.UserPostController = async (req, res) => {
 module.exports.UserDeletePostController = async (req, res) => {
   try {
     const { userId } = req.query;
-    const delete_user = await User.findByIdAndDelete(userId);
+    const delete_user = await UserPost.findByIdAndDelete(userId);
     if (!delete_user) {
       return res.status(404).json({ error: "Id is invalid" });
     }
@@ -460,7 +501,7 @@ module.exports.UserEditPostController = async (req, res) => {
     const { postId } = req.params;
     const files = req.files;
     //
-    const existingPost = await User.findById(postId);
+    const existingPost = await UserPost.findById(postId);
     if (!existingPost) {
       return res.status(404).json({
         success: false,
@@ -518,52 +559,3 @@ module.exports.UserEditPostController = async (req, res) => {
   }
 };
 
-// const UserGetDataController = async (req, res) => {
-//   try {
-//     const User_Id = req.UserId;
-
-//     const GetData = await User.find()
-//       .populate("user_id", "firstname lastname image")
-
-//       .sort({ createdAt: -1 });
-
-//     const AllPostsWithLikes = GetData.map((post) => ({
-//       ...post.toObject(),
-//       likeCount: post.likes.length || 0,
-//       isLiked: post.likes.includes(User_Id) || false,
-//     }));
-
-//     res.status(200).json(AllPostsWithLikes);
-//   } catch (err) {
-//     console.error(`Get data Error: ${err}`);
-//     return res.status(500).json({ message: "Internal Server error." });
-//   }
-// };
-
-//  Follow Status Add
-// {
-//   $addFields: {
-//     followStatus: {
-//       $let: {
-//         vars: {
-//           status: { $arrayElemAt: ["$followStatus.status", 0] },
-//         },
-//         in: {
-//           $switch: {
-//             branches: [
-//               {
-//                 case: { $eq: ["$$status", "accepted"] },
-//                 then: "Following",
-//               },
-//               {
-//                 case: { $eq: ["$$status", "Pending"] },
-//                 then: "Pending...",
-//               },
-//             ],
-//             default: "Follow",
-//           },
-//         },
-//       },
-//     },
-//   },
-// },

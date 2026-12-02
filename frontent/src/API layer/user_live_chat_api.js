@@ -41,7 +41,6 @@ export const user_get_or_create_conversion_API = async (targetUserId) => {
         headers: { Authorization: `Bearer ${Usertoken}` },
       },
     );
-    toast.success(response.data?.message);
     return { success: true, response: response, status: response.status };
   } catch (err) {
     console.error(`User Get All Message Error ${err}`);
@@ -102,6 +101,21 @@ export const mark_read_conversation_patch_API = async (conversationId) => {
    return { success: true, response: response, status: response.status };
   } catch (err) {
     console.error("Mark as read API error:", err);
+  }
+};
+
+export const hide_conversation_API = async (conversationId) => {
+  try {
+    const token = localStorage.getItem("token");
+    const response = await axios.delete(
+      `${API_Url}/user_live/conversation/${conversationId}`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    return { success: true, response, status: response.status };
+  } catch (err) {
+    console.error("Hide conversation API error:", err);
+    toast.error(err.response?.data?.message || "Unable to remove conversation.");
+    return { success: false, status: err.response?.status };
   }
 };
 

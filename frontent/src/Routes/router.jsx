@@ -11,6 +11,7 @@ import CreatePosts from "../Components/Post_CRUD/create_posts";
 import Home from "../Pages/home_page";
 import Login from "../Pages/login_page";
 import SignUp from "../Pages/signup_page";
+import ForgotPassword from "../Pages/forgot_password_page";
 import Navbar from "../Components/Home/Navbar/navbar_parent";
 import EditProfile from "../Pages/user_edit_profile_page";
 import EditPost from "../Components/Post_CRUD/edit_posts";
@@ -22,6 +23,8 @@ import PublicRoute from "./Protected Route/public_route";
 import UserAllMessaging from "../Pages/user_messaging_page";
 import { User_Notification } from "../Pages/user_notification_page";
 import { CircleLoader } from "../Loader/circle_loader";
+import SettingsPage from "../Pages/settings_page";
+import SavedPostsPage from "../Pages/saved_posts_page";
 
 
 //
@@ -38,6 +41,7 @@ function AllRouters() {
         <Route element={<PublicRoute />}>
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<SignUp />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
         </Route>
 
         <Route element={<ProtectedRoute />}>
@@ -60,6 +64,8 @@ function AllRouters() {
             />
             <Route path="/messaging" element={<UserAllMessaging />} />
             <Route path="/notifications" element={<User_Notification />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/saved" element={<SavedPostsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/home" replace />} />
 
