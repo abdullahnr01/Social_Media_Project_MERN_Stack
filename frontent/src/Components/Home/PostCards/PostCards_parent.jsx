@@ -5,15 +5,16 @@ import Follow_button from "./user_follow_button";
 import User_menu_button from "./user_menu_button";
 import User_like_Btn from "./user_like";
 import User_Share_Btn from "./user_share_btn";
+import User_Save_Btn from "./user_save_btn";
 
-function PostCards({ post, index, onCommentClick, commentsOpen, onSavedChange, showComments = true, showFollowButton = true }) {
+function PostCards({ post, index, onCommentClick, commentsOpen, onSavedChange, showComments = true, showFollowButton = true, hideOwnPostActions = false }) {
   return (
     <div className="relative">
       <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-5 sm:px-5">
         <User_menu_info post={post} />
         <div className="flex shrink-0 items-center gap-2">
           {showFollowButton && <Follow_button target_userId={post.user_id} initialStatus={post.followStatus} />}
-          <User_menu_button post={post} index={index} onSavedChange={onSavedChange} />
+          <User_menu_button post={post} index={index} onSavedChange={onSavedChange} showSaveOption={false} hideOwnActions={hideOwnPostActions} />
         </div>
       </div>
 
@@ -37,6 +38,7 @@ function PostCards({ post, index, onCommentClick, commentsOpen, onSavedChange, s
             <span className="text-xs">Comments</span>
           </button>
         )}
+        <User_Save_Btn postId={post._id} postOwnerId={post.user_id} isSaved={post.isSaved} onSavedChange={onSavedChange} hideForOwnPost />
         <User_Share_Btn />
       </div>
     </div>

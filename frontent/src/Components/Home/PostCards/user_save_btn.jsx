@@ -3,14 +3,16 @@ import { Bookmark } from "lucide-react";
 import { UserContext } from "../../../Context/context";
 import { save_post_API, unsave_post_API } from "../../../API layer/user_post_api";
 
-const User_Save_Btn = ({ postId, isSaved: initialSaved = false, onSavedChange, variant = "action" }) => {
-  const { setAllPosts } = useContext(UserContext);
+const User_Save_Btn = ({ postId, postOwnerId, isSaved: initialSaved = false, onSavedChange, variant = "action", hideForOwnPost = false }) => {
+  const { UserInfo, setAllPosts } = useContext(UserContext);
   const [isSaved, setIsSaved] = useState(Boolean(initialSaved));
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setIsSaved(Boolean(initialSaved));
   }, [initialSaved, postId]);
+
+  const isOwnPost = UserInfo?._id && postOwnerId && String(UserInfo._id) === String(postOwnerId);
 
   const handleToggleSaved = async () => {
     if (saving) return;
@@ -45,6 +47,8 @@ const User_Save_Btn = ({ postId, isSaved: initialSaved = false, onSavedChange, v
       </button>
     );
   }
+
+  if (hideForOwnPost && isOwnPost) return null;
 
   return (
     <button

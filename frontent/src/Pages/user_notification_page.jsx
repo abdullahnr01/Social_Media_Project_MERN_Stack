@@ -4,6 +4,39 @@ import { get_user_notification } from "../API layer/api";
 import { respond_user_follow_click } from "../API layer/user_follow_api";
 import { WhiteScreenLoader } from "../Loader/white_bg_loader";
 import socket from "../Socket/socket_io";
+import { Image as ImageIcon, Video } from "lucide-react";
+
+const NotificationPostPreview = ({ src, title }) => {
+  const [failed, setFailed] = useState(false);
+  const isVideo = typeof src === "string" && (/\.(mp4|webm|ogg)(?:[?#].*)?$/i.test(src) || /\/video\/upload\//i.test(src));
+
+  if (!src || failed) {
+    return (
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400" aria-label="Post preview unavailable">
+        {isVideo ? <Video size={19} aria-hidden="true" /> : <ImageIcon size={19} aria-hidden="true" />}
+      </span>
+    );
+  }
+
+  return isVideo ? (
+    <video
+      src={src}
+      title={title || "Liked video"}
+      muted
+      playsInline
+      preload="metadata"
+      onError={() => setFailed(true)}
+      className="h-12 w-12 shrink-0 rounded-lg bg-slate-100 object-cover"
+    />
+  ) : (
+    <img
+      src={src}
+      alt={title || "Liked post"}
+      onError={() => setFailed(true)}
+      className="h-12 w-12 shrink-0 rounded-lg bg-slate-100 object-cover"
+    />
+  );
+};
 
 export const User_Notification = () => {
   const [request, setRequest] = useState([]);
@@ -160,9 +193,7 @@ export const User_Notification = () => {
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    {postImage && (
-                      <img src={postImage} alt="Liked post" className="h-12 w-12 rounded-lg object-cover" />
-                    )}
+                    {postImage && <NotificationPostPreview src={postImage} title={item.post?.title} />}
                     <span className="flex h-9 w-9 items-center justify-center rounded-full bg-red-50 text-red-500">
                       <FaHeart aria-hidden="true" />
                     </span>

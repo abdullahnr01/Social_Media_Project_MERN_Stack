@@ -1,11 +1,11 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
+import { MoreHorizontal, MoreVertical, Pencil, Repeat2, Trash2, X } from "lucide-react";
 import { UserContext } from "../../../Context/context";
 import { delete_post_data } from "../../../API layer/api";
 import User_Save_Btn from "./user_save_btn";
 
-const User_menu_button = ({ post, onSavedChange }) => {
+const User_menu_button = ({ post, onSavedChange, onDeleted, showSaveOption = true, hideOwnActions = false, variant = "default" }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -52,6 +52,7 @@ const User_menu_button = ({ post, onSavedChange }) => {
       }
       if (result?.success) {
         setAllPosts((previous) => previous.filter((item) => item._id !== post._id));
+        onDeleted?.(post._id);
         setDeleteDialogOpen(false);
       }
     } catch (error) {
@@ -60,6 +61,8 @@ const User_menu_button = ({ post, onSavedChange }) => {
       setIsDeleting(false);
     }
   };
+
+  if (hideOwnActions && ownsPost) return null;
 
   return (
     <>
@@ -70,13 +73,13 @@ const User_menu_button = ({ post, onSavedChange }) => {
           aria-label="Open post options"
           aria-haspopup="menu"
           aria-expanded={menuOpen}
-          className={`flex h-10 w-10 items-center justify-center rounded-full border shadow-sm backdrop-blur transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-100 ${
-            menuOpen
-              ? "border-amber-200 bg-amber-50 text-amber-700"
-              : "border-slate-200/80 bg-white/95 text-slate-600 hover:border-slate-300 hover:bg-white hover:text-slate-900"
-          }`}
+          className={variant === "gallery"
+            ? "flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-slate-200/80 bg-white/95 text-slate-700 shadow-md backdrop-blur transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
+            : `flex h-10 w-10 items-center justify-center rounded-full border shadow-sm backdrop-blur transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-100 ${menuOpen ? "border-amber-200 bg-amber-50 text-amber-700" : "border-slate-200/80 bg-white/95 text-slate-600 hover:border-slate-300 hover:bg-white hover:text-slate-900"}`}
         >
-          <MoreHorizontal size={21} strokeWidth={2.4} aria-hidden="true" />
+          {variant === "gallery"
+            ? <MoreVertical size={19} strokeWidth={2.5} aria-hidden="true" />
+            : <MoreHorizontal size={21} strokeWidth={2.4} aria-hidden="true" />}
         </button>
 
         {menuOpen && (
@@ -85,7 +88,7 @@ const User_menu_button = ({ post, onSavedChange }) => {
             aria-label="Post options"
             className="absolute right-0 top-12 w-60 origin-top-right overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-[0_18px_45px_rgba(15,23,42,0.18)] ring-1 ring-black/5"
           >
-            {ownsPost && (
+            {ownsPost && !hideOwnActions && (
               <>
                 <button
                   type="button"
@@ -116,15 +119,29 @@ const User_menu_button = ({ post, onSavedChange }) => {
                 <div className="mx-3 my-1 h-px bg-slate-100" />
               </>
             )}
-            <User_Save_Btn
-              postId={post._id}
-              isSaved={post.isSaved}
-              variant="menu"
-              onSavedChange={(saved) => {
-                setMenuOpen(false);
-                onSavedChange?.(saved);
-              }}
-            />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => setMenuOpen(false)}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none"
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+                <Repeat2 size={17} aria-hidden="true" />
+              </span>
+              <span className="text-sm font-semibold text-slate-800">Reshare</span>
+            </button>
+            {showSaveOption && <div className="mx-3 my-1 h-px bg-slate-100" />}
+            {showSaveOption && (
+              <User_Save_Btn
+                postId={post._id}
+                isSaved={post.isSaved}
+                variant="menu"
+                onSavedChange={(saved) => {
+                  setMenuOpen(false);
+                  onSavedChange?.(saved);
+                }}
+              />
+            )}
           </div>
         )}
       </div>

@@ -58,7 +58,7 @@ export const Nav_User_Profile_Btn = ({ UserInfo }) => {
         aria-haspopup="menu"
         aria-expanded={dropdownOpen}
         onClick={() => setDropdownOpen((open) => !open)}
-        className="relative flex h-10 w-10 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+        className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 sm:h-10 sm:w-10"
       >
         {UserInfo?.image ? (
           <img
