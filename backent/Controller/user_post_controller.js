@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 // User Post Model
 const UserPost = require("../Model/user_post_model");
 const UserInfo = require("../Model/user_signup_model");
+const UserReshare = require("../Model/user_reshare_model");
 const { canViewUserPosts } = require("../Middleware/private_account_access");
 const cloudinary = require("../Cloudinary/CloudinaryConfig");
 const streamifier = require("streamifier");
@@ -26,6 +27,44 @@ module.exports.getSinglePostController = async (req, res) => {
       success: false,
       message: "Internal Server error. Please try again",
     });
+  }
+};
+
+module.exports.getPostDetailController = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid post ID" });
+    }
+
+    const post = await UserPost.findById(id).lean();
+    if (!post) return res.status(404).json({ success: false, message: "Post not found" });
+    if (!(await canViewUserPosts(req.UserId, post.user_id))) {
+      return res.status(403).json({ success: false, message: "You cannot access this post" });
+    }
+
+    const [owner, viewer, reshare] = await Promise.all([
+      UserInfo.findById(post.user_id).select("firstname lastname image isPrivate").lean(),
+      UserInfo.findById(req.UserId).select("savedPosts").lean(),
+      UserReshare.exists({ user: req.UserId, post: post._id }),
+    ]);
+    const savedIds = viewer?.savedPosts || [];
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        ...post,
+        user_id: String(post.user_id),
+        userInfo: owner,
+        likeCount: post.likes?.length || 0,
+        isLiked: post.likes?.some((userId) => String(userId) === String(req.UserId)) || false,
+        isSaved: savedIds.some((postId) => String(postId) === String(post._id)),
+        isReshared: Boolean(reshare),
+      },
+    });
+  } catch (error) {
+    console.error("Get post detail error:", error);
+    return res.status(500).json({ success: false, message: "Unable to load this post" });
   }
 };
 
@@ -54,7 +93,12 @@ module.exports.GetMyPostController = async (req, res) => {
 module.exports.UsersAllPosts = async (req, res) => {
   try {
     const User_Id = new mongoose.Types.ObjectId(req.UserId); // Logged-in user id
-    const savedPostIds = (await UserInfo.findById(User_Id).select("savedPosts").lean())?.savedPosts || [];
+    const [user, reshareEntries] = await Promise.all([
+      UserInfo.findById(User_Id).select("savedPosts").lean(),
+      UserReshare.find({ user: User_Id }).select("post").lean(),
+    ]);
+    const savedPostIds = user?.savedPosts || [];
+    const resharedPostIds = reshareEntries.map((entry) => entry.post);
 
     const AllPosts = await UserPost.aggregate([
       { $sort: { createdAt: -1 } },
@@ -132,6 +176,7 @@ module.exports.UsersAllPosts = async (req, res) => {
           likeCount: { $size: "$likes" },
           isLiked: { $in: [User_Id, "$likes"] },
           isSaved: { $in: ["$_id", savedPostIds] },
+          isReshared: { $in: ["$_id", resharedPostIds] },
         },
       },
       {

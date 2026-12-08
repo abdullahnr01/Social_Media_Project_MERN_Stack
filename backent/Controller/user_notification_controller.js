@@ -12,6 +12,7 @@ module.exports.getNotificationController = async (req, res) => {
       UserFollow.find({
         targetuser: loginUserId,
         status: "Pending",
+        isDeleted: false,
       })
         .populate("loginUser", "firstname lastname image")
         .sort({ createdAt: -1 }),
@@ -29,5 +30,38 @@ module.exports.getNotificationController = async (req, res) => {
   } catch (err) {
     console.error(err);
     return res.status(500).json({ message: "Internal Server error." });
+  }
+};
+
+module.exports.getUnreadFollowRequestCountController = async (req, res) => {
+  try {
+    const count = await UserFollow.countDocuments({
+      targetuser: req.UserId,
+      status: "Pending",
+      isDeleted: false,
+      isRead: { $ne: true },
+    });
+    return res.status(200).json({ success: true, count });
+  } catch (err) {
+    console.error("Unread follow request count error:", err);
+    return res.status(500).json({ success: false, message: "Unable to get unread notifications" });
+  }
+};
+
+module.exports.markFollowRequestsReadController = async (req, res) => {
+  try {
+    const result = await UserFollow.updateMany(
+      {
+        targetuser: req.UserId,
+        status: "Pending",
+        isDeleted: false,
+        isRead: { $ne: true },
+      },
+      { $set: { isRead: true } },
+    );
+    return res.status(200).json({ success: true, markedRead: result.modifiedCount });
+  } catch (err) {
+    console.error("Mark follow requests read error:", err);
+    return res.status(500).json({ success: false, message: "Unable to update notifications" });
   }
 };

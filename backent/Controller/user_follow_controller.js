@@ -34,6 +34,7 @@ module.exports.followUserController = async (req, res) => {
     if (existingFollow) {
       existingFollow.status = nextStatus;
       existingFollow.isDeleted = false;
+      existingFollow.isRead = false;
       await existingFollow.save();
     } else {
       await UserFollow.create({
@@ -41,6 +42,7 @@ module.exports.followUserController = async (req, res) => {
         targetuser: targetUserId,
         status: nextStatus,
         isDeleted: false,
+        isRead: false,
       });
     }
 
