@@ -19,6 +19,16 @@ const UserMessageSchema = new mongoose.Schema(
       //   required: true,
     },
     text: { type: String, trim: true, required: true },
+    messageType: {
+      type: String,
+      enum: ["text", "post_share"],
+      default: "text",
+    },
+    sharedPost: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "UserPost",
+      default: null,
+    },
   },
   { timestamps: true },
 );

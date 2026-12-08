@@ -73,7 +73,7 @@ module.exports.UserSearchController = async (req, res) => {
         { lastname: { $regex: searchRegex } },
       ],
     })
-      .select("firstname lastname image _id")
+      .select("firstname lastname image _id isPrivate")
       .limit(10)
       .lean();
 

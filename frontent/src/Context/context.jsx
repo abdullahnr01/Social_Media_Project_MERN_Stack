@@ -16,6 +16,7 @@ export const UserContextProvider = ({ children }) => {
   const [followStatus, setFollowStatus] = useState({});
   const [singlePost_data, setSinglePost_data] = useState({});
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
+  const [pendingFollowRequestsCount, setPendingFollowRequestsCount] = useState(0);
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [theme, setTheme] = useState(() => {
     return localStorage.getItem("socialfirst-theme") === "dark" ? "dark" : "light";
@@ -68,6 +69,8 @@ export const UserContextProvider = ({ children }) => {
         setFollowStatus,
         unreadMessagesCount,
         setUnreadMessagesCount,
+        pendingFollowRequestsCount,
+        setPendingFollowRequestsCount,
         activeConversationId,
         setActiveConversationId,
         theme,

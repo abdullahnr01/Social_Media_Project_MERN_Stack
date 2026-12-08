@@ -54,7 +54,7 @@ function SearchBar() {
 
   return (
     <>
-      <div ref={searchRef} className="relative max-w-lg flex-1">
+      <div ref={searchRef} className="relative w-full max-w-none flex-1 md:max-w-lg">
         {/* Search Input Box */}
         <div className="relative flex items-center">
           {/* Left Search Icon */}

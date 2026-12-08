@@ -1,74 +1,27 @@
-import { useState, useContext, useEffect, useRef } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import {
-  FaSearch,
-  FaBell,
-  FaUserCircle,
-  FaHome,
-  FaPlusSquare,
-} from "react-icons/fa";
+import { useContext, useEffect } from "react";
 import { UserContext } from "../../../Context/context";
-
-import { respond_user_follow_click } from "../../../API layer/user_follow_api";
-
 import SearchBar from "../../Search_bar/nav_seach_bar";
 import { Name } from "./name";
-
 import { Nav_Actions } from "./nav_action_btn";
 import { Nav_User_Profile_Btn } from "./user_profile_btn";
 
 const Navbar = () => {
-  const [openNotification, setOpenNotification] = useState(false);
-  const [request, setRequest] = useState([]);
-  const [removingId, setRemovingId] = useState(null);
-  //
-  const {
-    UserInfo,
-    // function
-    UserInfofetch,
-  } = useContext(UserContext);
+  const { UserInfo, UserInfofetch } = useContext(UserContext);
 
   useEffect(() => {
     UserInfofetch();
-  }, []);
-
-
-    useEffect(() => {
-      console.log(UserInfo)
-    } , [UserInfo])
-
-  // functions -------------------------
-
-  const respondFollowReq = async (targetId, action) => {
-    const { success, response, status } = await respond_user_follow_click(
-      targetId,
-      action,
-    );
-    if (success) {
-      setRemovingId(targetId);
-
-      setTimeout(() => {
-        setRequest((prev) =>
-          prev.filter((req) => req.loginUser._id !== targetId),
-        );
-        setRemovingId(null);
-      }, 300);
-    }
-  };
+  }, [UserInfofetch]);
 
   return (
-    <nav className="bg-[#fbba00] shadow-md sticky top-0 w-full z-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-16 lg:px-8">
-        <div className="flex h-16 items-center justify-between">
-          {/* Left 50% */}
-
+    <nav className="sticky top-0 z-50 w-full bg-[#fbba00] shadow-md">
+      <div className="mx-auto max-w-7xl px-3 sm:px-4 lg:px-8">
+        <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-2 gap-y-2 py-2 md:flex-nowrap md:py-0">
           <Name />
+          <div className="order-3 w-full md:order-none md:w-auto md:flex-1 md:px-5">
             <SearchBar />
-
-          {/* Right 50% */}
-          <div className="flex w-1/2 items-center justify-center space-x-6">
-          <Nav_Actions />
-
+          </div>
+          <div className="order-2 flex shrink-0 items-center gap-1 sm:gap-3 md:order-none md:gap-5">
+            <Nav_Actions />
             <Nav_User_Profile_Btn UserInfo={UserInfo} />
           </div>
         </div>

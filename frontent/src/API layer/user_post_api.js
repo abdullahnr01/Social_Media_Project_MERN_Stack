@@ -56,6 +56,57 @@ export const unsave_post_API = async (postId) => {
   }
 };
 
+export const reshare_post_API = async (postId) => {
+  try {
+    const token = localStorage.getItem("token");
+    const response = await axios.post(`${API_Url}/user_post/${postId}/reshare`, {}, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return { success: true, response, status: response.status };
+  } catch (err) {
+    return {
+      success: false,
+      response: err.response,
+      status: err.response?.status,
+      message: err.response?.data?.message || "Unable to reshare this post.",
+    };
+  }
+};
+
+export const unreshare_post_API = async (postId) => {
+  try {
+    const token = localStorage.getItem("token");
+    const response = await axios.delete(`${API_Url}/user_post/${postId}/reshare`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return { success: true, response, status: response.status };
+  } catch (err) {
+    return {
+      success: false,
+      response: err.response,
+      status: err.response?.status,
+      message: err.response?.data?.message || "Unable to remove this reshare.",
+    };
+  }
+};
+
+export const get_reshared_posts_API = async (userId) => {
+  try {
+    const token = localStorage.getItem("token");
+    const response = await axios.get(`${API_Url}/user_post/reshared/${userId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return { success: true, response, status: response.status };
+  } catch (err) {
+    return {
+      success: false,
+      response: err.response,
+      status: err.response?.status,
+      message: err.response?.data?.message || "Unable to load reshared posts.",
+    };
+  }
+};
+
 
 export const all_data = async () => {
   try {
@@ -121,6 +172,23 @@ export const get_single_post_API = async (id) => {
     toast.error("Network error: Please check your internet connection.");
   }
 };
+
+export const get_post_detail_API = async (id) => {
+  try {
+    const token = localStorage.getItem("token");
+    const response = await axios.get(`${API_Url}/user_post/detail/${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return { success: true, response, status: response.status };
+  } catch (err) {
+    return {
+      success: false,
+      response: err.response,
+      status: err.response?.status,
+      message: err.response?.data?.message || "Unable to load this post.",
+    };
+  }
+}
 
 export const get_user_Profile_OR_Posts_API = async (id) => {
   try {

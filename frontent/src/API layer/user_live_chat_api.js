@@ -122,7 +122,7 @@ export const hide_conversation_API = async (conversationId) => {
 
 
 
-export const user_live_chat_Post_API = async (receiverId, message) => {
+export const user_live_chat_Post_API = async (receiverId, message, sharedPostId = null) => {
   try {
     const Usertoken = localStorage.getItem("token");
     const response = await axios.post(
@@ -130,6 +130,7 @@ export const user_live_chat_Post_API = async (receiverId, message) => {
       {
         receiverId,
         text: message,
+        ...(sharedPostId ? { messageType: "post_share", sharedPostId } : {}),
       },
       {
         headers: {
@@ -137,12 +138,12 @@ export const user_live_chat_Post_API = async (receiverId, message) => {
         },
       },
     );
-    toast.success(response.data?.message);
+    if (response.data?.message) toast.success(response.data.message);
     return { success: true, response: response, status: response.status };
   } catch (err) {
     console.error(`User Live chat post error: ${err}`);
     if (err.response) {
-      toast.error(err.response.data?.message);
+      if (!sharedPostId) toast.error(err.response.data?.message);
       return {
         success: false,
         status: err.response.status,
@@ -150,6 +151,6 @@ export const user_live_chat_Post_API = async (receiverId, message) => {
       };
     }
 
-    toast.error("Network error: Please check your internet connection.");
+    if (!sharedPostId) toast.error("Network error: Please check your internet connection.");
   }
 };

@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef } from "react";
 import { UserContext } from "../Context/context";
 import socket from "../Socket/socket_io";
 import { user_get_all_conversion_API } from "../API layer/user_live_chat_api";
+import { get_unread_follow_request_count } from "../API layer/api";
 import { toast } from "react-toastify";
 
 function SocketHandler() {
@@ -9,6 +10,7 @@ function SocketHandler() {
     UserInfo,
     activeConversationId,
     setUnreadMessagesCount,
+    setPendingFollowRequestsCount,
   } = useContext(UserContext);
   const activeConversationIdRef = useRef(activeConversationId);
   activeConversationIdRef.current = activeConversationId;
@@ -38,6 +40,19 @@ function SocketHandler() {
       };
       socket.on("newPostLikeNotification", handlePostLikeNotification);
 
+      let followCountRefreshId = 0;
+      const refreshFollowRequestCount = async () => {
+        const refreshId = ++followCountRefreshId;
+        const result = await get_unread_follow_request_count();
+        if (result?.success) {
+          if (refreshId === followCountRefreshId) {
+            setPendingFollowRequestsCount(Number(result.response?.count) || 0);
+          }
+        }
+      };
+      const handleFollowRequestReceived = () => { refreshFollowRequestCount(); };
+      socket.on("followRequestReceived", handleFollowRequestReceived);
+
       user_get_all_conversion_API().then((result) => {
         if (result?.success) {
           const conversations = result.response?.data?.data || [];
@@ -48,13 +63,15 @@ function SocketHandler() {
           setUnreadMessagesCount(unreadTotal);
         }
       });
+      refreshFollowRequestCount();
 
       return () => {
         socket.off("receiveMessage", handleIncomingMessage);
         socket.off("newPostLikeNotification", handlePostLikeNotification);
+        socket.off("followRequestReceived", handleFollowRequestReceived);
       };
     }
-  }, [UserInfo?._id, setUnreadMessagesCount]);
+  }, [UserInfo?._id, setUnreadMessagesCount, setPendingFollowRequestsCount]);
 
   return null; // koi UI nahi
 }

@@ -1,5 +1,6 @@
 import React from "react";
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   respond_user_follow_click,
   withdrawFollow,
@@ -16,6 +17,14 @@ const FollowActionModal = ({
   const isRequest = status === "Request";
   const isPending = status === "Pending...";
   const isFollowing = status === "Following";
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
 
   const handleAction = async (targetId) => {
     try {
@@ -73,13 +82,15 @@ const FollowActionModal = ({
     }
   }
 
-  return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-white w-96 rounded-2xl shadow-lg p-6 relative">
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div role="dialog" aria-modal="true" aria-labelledby="follow-action-title" className="relative w-[calc(100vw-2rem)] max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
         {/* Title + Cross */}
         <div className="relative mb-4 text-center">
-          <h2 className="text-lg font-semibold text-gray-800">{title}</h2>
+          <h2 id="follow-action-title" className="text-lg font-semibold text-gray-800">{title}</h2>
           <button
+            type="button"
+            aria-label="Close dialog"
             className="absolute right-0 top-0 text-gray-500 hover:text-gray-700 text-xl font-bold"
             onClick={onClose}
           >
@@ -130,7 +141,8 @@ const FollowActionModal = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 

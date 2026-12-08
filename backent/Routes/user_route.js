@@ -14,6 +14,16 @@ router.get(
   auth_middleware,
   UserNotification.getNotificationController,
 );
+router.get(
+  "/unreadFollowRequestCount",
+  auth_middleware,
+  UserNotification.getUnreadFollowRequestCountController,
+);
+router.patch(
+  "/markFollowRequestsRead",
+  auth_middleware,
+  UserNotification.markFollowRequestsReadController,
+);
 
 // Post ----------------------------------
 
