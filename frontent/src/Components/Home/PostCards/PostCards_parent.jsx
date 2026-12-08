@@ -39,7 +39,7 @@ function PostCards({ post, index, onCommentClick, commentsOpen, onSavedChange, s
           </button>
         )}
         <User_Save_Btn postId={post._id} postOwnerId={post.user_id} isSaved={post.isSaved} onSavedChange={onSavedChange} hideForOwnPost />
-        <User_Share_Btn />
+        <User_Share_Btn post={post} />
       </div>
     </div>
   );

@@ -142,6 +142,30 @@ export const get_user_notification = async () => {
   }
 };
 
+export const get_unread_follow_request_count = async () => {
+  try {
+    const token = localStorage.getItem("token");
+    const response = await axios.get(`${API_Url}/user/unreadFollowRequestCount`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return { success: true, response: response.data };
+  } catch (err) {
+    return { success: false, response: err.response?.data };
+  }
+};
+
+export const mark_follow_requests_read = async () => {
+  try {
+    const token = localStorage.getItem("token");
+    const response = await axios.patch(`${API_Url}/user/markFollowRequestsRead`, {}, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return { success: true, response: response.data };
+  } catch (err) {
+    return { success: false, response: err.response?.data };
+  }
+};
+
 
 // Post APIs-------------------------------
 

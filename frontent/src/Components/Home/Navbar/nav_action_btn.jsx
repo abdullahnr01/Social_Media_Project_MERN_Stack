@@ -12,7 +12,7 @@ const actions = [
 export const Nav_Actions = () => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { unreadMessagesCount } = useContext(UserContext);
+  const { unreadMessagesCount, pendingFollowRequestsCount } = useContext(UserContext);
 
   return (
     <div className="flex items-center gap-0.5 sm:gap-1">
@@ -22,7 +22,11 @@ export const Nav_Actions = () => {
           <button
             key={path}
             type="button"
-            aria-label={label === "Messages" && unreadMessagesCount > 0 ? `${label}, ${unreadMessagesCount} unread` : label}
+            aria-label={label === "Messages" && unreadMessagesCount > 0
+              ? `${label}, ${unreadMessagesCount} unread`
+              : label === "Notification" && pendingFollowRequestsCount > 0
+                ? `${label}, ${pendingFollowRequestsCount} pending follow requests`
+                : label}
             aria-current={isActive ? "page" : undefined}
             title={label}
             onClick={() => navigate(path)}
@@ -33,6 +37,11 @@ export const Nav_Actions = () => {
               {label === "Messages" && unreadMessagesCount > 0 && (
                 <span className="absolute -right-3 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full border border-[#fbba00] bg-red-600 px-1 text-[9px] font-bold leading-none text-white">
                   {unreadMessagesCount > 99 ? "99+" : unreadMessagesCount}
+                </span>
+              )}
+              {label === "Notification" && pendingFollowRequestsCount > 0 && (
+                <span className="absolute -right-3 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full border border-[#fbba00] bg-red-600 px-1 text-[9px] font-bold leading-none text-white">
+                  {pendingFollowRequestsCount > 99 ? "99+" : pendingFollowRequestsCount}
                 </span>
               )}
             </span>

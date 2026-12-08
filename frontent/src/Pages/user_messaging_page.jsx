@@ -92,6 +92,7 @@ function UserAllMessaging() {
             unread: chat.unreadCount || 0,
             online: opponent.isOnline || false,
             lastSeen: opponent.lastSeen,
+            isPrivate: Boolean(opponent.isPrivate),
             opponentId: opponent._id, // ye target user ki id hai
           };
         });
@@ -420,11 +421,17 @@ function UserAllMessaging() {
 
             <Msg_List messages={userChats} UserLoginId={UserLoginId} />
 
-            <Msg_Input
-              message={messageInput}
-              setMessage={setMessageInput}
-              onSendMessage={handleSendMessage}
-            />
+            {activeChat.isPrivate ? (
+              <div className="border-t border-slate-200 bg-slate-50 px-4 py-4 text-center text-sm text-slate-600">
+                This private account does not accept messages.
+              </div>
+            ) : (
+              <Msg_Input
+                message={messageInput}
+                setMessage={setMessageInput}
+                onSendMessage={handleSendMessage}
+              />
+            )}
           </div>
         ) : (
           <div className="hidden md:flex flex-1 flex-col items-center justify-center bg-slate-50/50 text-slate-400 font-medium">

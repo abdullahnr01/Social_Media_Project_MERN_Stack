@@ -25,6 +25,7 @@ import { User_Notification } from "../Pages/user_notification_page";
 import { CircleLoader } from "../Loader/circle_loader";
 import SettingsPage from "../Pages/settings_page";
 import SavedPostsPage from "../Pages/saved_posts_page";
+import PostDetailPage from "../Pages/post_detail_page";
 
 
 //
@@ -55,6 +56,7 @@ function AllRouters() {
           >
             <Route path="/" element={<Navigate to="/home" replace />} />
             <Route path="/home" element={<Home />} />
+            <Route path="/post/:id" element={<PostDetailPage />} />
             <Route path="/edit-profile" element={<EditProfile />} />
             <Route path="/create-post" element={<CreatePosts />} />
             <Route path="/edit-post/:id" element={<EditPost />} />

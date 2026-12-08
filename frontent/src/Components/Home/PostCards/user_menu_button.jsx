@@ -3,16 +3,24 @@ import { useNavigate } from "react-router-dom";
 import { MoreHorizontal, MoreVertical, Pencil, Repeat2, Trash2, X } from "lucide-react";
 import { UserContext } from "../../../Context/context";
 import { delete_post_data } from "../../../API layer/api";
+import { reshare_post_API, unreshare_post_API } from "../../../API layer/user_post_api";
 import User_Save_Btn from "./user_save_btn";
+import { toast } from "react-toastify";
 
-const User_menu_button = ({ post, onSavedChange, onDeleted, showSaveOption = true, hideOwnActions = false, variant = "default" }) => {
+const User_menu_button = ({ post, onSavedChange, onDeleted, onReshareChange, showSaveOption = true, hideOwnActions = false, variant = "default" }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isReshared, setIsReshared] = useState(Boolean(post?.isReshared));
+  const [resharing, setResharing] = useState(false);
   const menuRef = useRef(null);
   const navigate = useNavigate();
   const { setSinglePost_data, UserInfo, setAllPosts } = useContext(UserContext);
   const ownsPost = String(UserInfo?._id) === String(post?.user_id);
+
+  useEffect(() => {
+    setIsReshared(Boolean(post?.isReshared));
+  }, [post?._id, post?.isReshared]);
 
   useEffect(() => {
     const handleOutsideClick = (event) => {
@@ -59,6 +67,38 @@ const User_menu_button = ({ post, onSavedChange, onDeleted, showSaveOption = tru
       console.error("Delete post error:", error);
     } finally {
       setIsDeleting(false);
+    }
+  };
+
+  const handleToggleReshare = async () => {
+    if (resharing) return;
+    setResharing(true);
+    try {
+      const result = isReshared
+        ? await unreshare_post_API(post._id)
+        : await reshare_post_API(post._id);
+      if (result?.status === 401) {
+        localStorage.removeItem("token");
+        navigate("/login");
+        return;
+      }
+      if (!result?.success) {
+        toast.error(result?.message || "Unable to update this reshare.");
+        return;
+      }
+
+      const nextState = !isReshared;
+      setIsReshared(nextState);
+      setAllPosts((previous) => previous.map((item) =>
+        String(item._id) === String(post._id) ? { ...item, isReshared: nextState } : item,
+      ));
+      onReshareChange?.(nextState, post._id);
+      setMenuOpen(false);
+    } catch (error) {
+      console.error("Reshare action failed:", error);
+      toast.error("Unable to update this reshare.");
+    } finally {
+      setResharing(false);
     }
   };
 
@@ -119,17 +159,18 @@ const User_menu_button = ({ post, onSavedChange, onDeleted, showSaveOption = tru
                 <div className="mx-3 my-1 h-px bg-slate-100" />
               </>
             )}
-            <button
+            {!ownsPost && <button
               type="button"
               role="menuitem"
-              onClick={() => setMenuOpen(false)}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none"
+              disabled={resharing}
+              onClick={handleToggleReshare}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none disabled:opacity-60"
             >
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
                 <Repeat2 size={17} aria-hidden="true" />
               </span>
-              <span className="text-sm font-semibold text-slate-800">Reshare</span>
-            </button>
+              <span className="text-sm font-semibold text-slate-800">{resharing ? "Updating..." : isReshared ? "Undo reshare" : "Reshare"}</span>
+            </button>}
             {showSaveOption && <div className="mx-3 my-1 h-px bg-slate-100" />}
             {showSaveOption && (
               <User_Save_Btn

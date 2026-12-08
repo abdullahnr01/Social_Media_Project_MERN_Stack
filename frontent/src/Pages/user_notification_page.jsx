@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { FaBellSlash, FaHeart } from "react-icons/fa";
-import { get_user_notification } from "../API layer/api";
+import { get_user_notification, mark_follow_requests_read } from "../API layer/api";
 import { respond_user_follow_click } from "../API layer/user_follow_api";
 import { WhiteScreenLoader } from "../Loader/white_bg_loader";
 import socket from "../Socket/socket_io";
 import { Image as ImageIcon, Video } from "lucide-react";
+import { UserContext } from "../Context/context";
 
 const NotificationPostPreview = ({ src, title }) => {
   const [failed, setFailed] = useState(false);
@@ -43,6 +44,9 @@ export const User_Notification = () => {
   const [likes, setLikes] = useState([]);
   const [removingId, setRemovingId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState("all");
+  const [dateRange, setDateRange] = useState("all");
+  const { setPendingFollowRequestsCount } = useContext(UserContext);
 
   const handleGetAllNotification = async () => {
     try {
@@ -50,6 +54,8 @@ export const User_Notification = () => {
       const { success, response } = await get_user_notification();
       if (success) {
         setRequest(response?.data?.data || []);
+        const readResult = await mark_follow_requests_read();
+        if (readResult?.success) setPendingFollowRequestsCount(0);
         setLikes((previous) => {
           const combined = new Map();
           [...(response?.data?.likes || []), ...previous].forEach((item) => {
@@ -69,7 +75,7 @@ export const User_Notification = () => {
 
   useEffect(() => {
     handleGetAllNotification();
-  }, []);
+  }, [setPendingFollowRequestsCount]);
 
   useEffect(() => {
     const handleNewLikeNotification = (notification) => {
@@ -86,6 +92,7 @@ export const User_Notification = () => {
   const respondFollowReq = async (targetId, action) => {
     const { success } = await respond_user_follow_click(targetId, action);
     if (success) {
+      setPendingFollowRequestsCount((count) => Math.max(0, count - 1));
       setRemovingId(targetId);
       setTimeout(() => {
         setRequest((previous) =>
@@ -95,6 +102,22 @@ export const User_Notification = () => {
       }, 300);
     }
   };
+
+  const isInSelectedRange = (createdAt) => {
+    if (dateRange === "all") return true;
+    const days = dateRange === "24h" ? 1 : Number(dateRange);
+    const timestamp = new Date(createdAt).getTime();
+    return Number.isFinite(timestamp) && timestamp >= Date.now() - days * 24 * 60 * 60 * 1000;
+  };
+
+  const visibleNotifications = [
+    ...(activeTab === "all" || activeTab === "requests"
+      ? request.filter((item) => isInSelectedRange(item.createdAt)).map((item) => ({ type: "request", item }))
+      : []),
+    ...(activeTab === "all"
+      ? likes.filter((item) => isInSelectedRange(item.createdAt)).map((item) => ({ type: "like", item }))
+      : []),
+  ].sort((first, second) => new Date(second.item.createdAt) - new Date(first.item.createdAt));
 
   if (loading) {
     return <WhiteScreenLoader message="Loading your notifications..." />;
@@ -107,10 +130,47 @@ export const User_Notification = () => {
         <p className="mt-1 text-sm text-gray-500">Follow requests and post likes</p>
       </div>
 
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div role="tablist" aria-label="Notification type" className="inline-flex w-fit rounded-xl border border-slate-200 bg-slate-50 p-1">
+          {[{ id: "all", label: "All" }, { id: "requests", label: "Requests" }].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${activeTab === tab.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+            >
+              {tab.label}
+              {tab.id === "requests" && request.length > 0 && (
+                <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold leading-none ${activeTab === "requests" ? "bg-amber-100 text-amber-800" : "bg-slate-200 text-slate-600"}`}>
+                  {request.length > 99 ? "99+" : request.length}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        <label className="flex items-center gap-2 text-sm font-medium text-slate-500">
+          <span>Filter:</span>
+          <select
+            value={dateRange}
+            onChange={(event) => setDateRange(event.target.value)}
+            aria-label="Filter notifications by date"
+            className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm outline-none transition focus:border-amber-400 focus:ring-2 focus:ring-amber-100"
+          >
+            <option value="all">Any time</option>
+            <option value="24h">Last 24 hours</option>
+            <option value="3">Last 3 days</option>
+            <option value="7">Last 7 days</option>
+          </select>
+        </label>
+      </div>
+
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-        {request.length > 0 || likes.length > 0 ? (
+        {visibleNotifications.length > 0 ? (
           <>
-            {request.map((item) => (
+            {visibleNotifications.map(({ type, item }) => type === "request" ? (
               <div
                 key={`follow-${item._id}`}
                 className={`border-b border-gray-100 p-5 transition-all duration-300 ${
@@ -134,9 +194,9 @@ export const User_Notification = () => {
                     </div>
                   </div>
                   <span className="whitespace-nowrap text-[11px] text-gray-400">
-                    {new Date(item.createdAt).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
+                    {new Date(item.createdAt).toLocaleString([], {
+                      dateStyle: "medium",
+                      timeStyle: "short",
                     })}
                   </span>
                 </div>
@@ -155,9 +215,7 @@ export const User_Notification = () => {
                   </button>
                 </div>
               </div>
-            ))}
-
-            {likes.map((item) => {
+            ) : (() => {
               const actorName = [item.actor?.firstname, item.actor?.lastname]
                 .filter(Boolean)
                 .join(" ");
@@ -200,12 +258,18 @@ export const User_Notification = () => {
                   </div>
                 </div>
               );
-            })}
+            })())}
           </>
         ) : (
           <div className="flex flex-col items-center justify-center py-16 text-gray-400">
             <FaBellSlash className="mb-3 text-4xl" />
-            <p className="text-sm">No new notifications</p>
+            <p className="text-sm">
+              {dateRange !== "all"
+                ? "No notifications in this time range."
+                : activeTab === "requests"
+                  ? "No follow requests."
+                  : "No notifications yet."}
+            </p>
           </div>
         )}
       </div>
